@@ -1,7 +1,7 @@
 name: CI
 
 # Pull-request gate for the Hybrowlabs fork: run the tests and check that the package builds.
-# Runs on every PR and on pushes to the PR branches' base; it never publishes anything.
+# Runs on every pull request and on manual dispatch; it never publishes anything.
 on:
   pull_request:
   workflow_dispatch:
