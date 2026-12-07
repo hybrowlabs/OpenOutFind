@@ -138,6 +138,9 @@ def configure(monkeypatch):
 
     for name in [n for n in os.environ if n.startswith(ENV_PREFIX)]:
         monkeypatch.delenv(name)
+    # A-Leads' key is not under the prefix (it is the workspace's own ``A_LEADS_API_KEY``),
+    # so it is cleared by name or a developer's exported key would reach the suite.
+    monkeypatch.delenv(variable_for("aleads_api_key"), raising=False)
 
     # The fork's default discovery source is Lead Ocean + dataset, but the suite inherited
     # from upstream exercises the BetterContact path throughout, so a test starts on that

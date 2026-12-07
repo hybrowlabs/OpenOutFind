@@ -37,6 +37,11 @@ ENV_PREFIX = "OPENOUTFIND_"
 # (`OUTSEND_OPERATOR_COUNTRY`) for the same concept.
 _ALIASES = {"operator_country_code": "OPERATOR_COUNTRY"}
 
+# Variables that are not under the ``OPENOUTFIND_`` prefix at all: A-Leads' key is the one
+# the Growth workspace already carries as ``A_LEADS_API_KEY``, and a second name for the
+# same secret would be a second place for it to be set (GROW-688).
+_ABSOLUTE = {"aleads_api_key": "A_LEADS_API_KEY"}
+
 # The model needs both halves or it cannot be built; `llm_api_base` is not among them
 # because only the `openai_compatible` provider reads it, and that builder raises its own
 # error naming it. Requiring it here would stop an Anthropic install over a value it
@@ -51,14 +56,18 @@ REQUIRED_ICP_FIELDS = ("product_docs", "campaign_target")
 # fork (OPS-636) adds Lead Ocean and an operator-supplied dataset file behind the same walk.
 # ``OPENOUTFIND_DISCOVERY_PROVIDER`` is one source or several joined with ``+`` (see
 # ``discovery_sources``); ``leadfinder`` is another name for ``bettercontact``.
-DISCOVERY_SOURCES = ("dataset", "leadocean", "bettercontact")
-_SOURCE_ALIASES = {"leadfinder": "bettercontact", "lead_finder": "bettercontact"}
-DEFAULT_DISCOVERY_PROVIDER = "dataset+leadocean+leadfinder"
+DISCOVERY_SOURCES = ("dataset", "leadocean", "aleads", "bettercontact")
+_SOURCE_ALIASES = {"leadfinder": "bettercontact", "lead_finder": "bettercontact",
+                   "a-leads": "aleads", "a_leads": "aleads"}
+# A-Leads replaces BetterContact Lead Finder as the default (GROW-688); Lead Finder stays
+# selectable by name for anyone who still has a key.
+DEFAULT_DISCOVERY_PROVIDER = "dataset+leadocean+aleads"
 
 # What each source needs to search at all.
 _DISCOVERY_FIELDS = {
     "bettercontact": ("bettercontact_api_key",),
     "leadocean": ("leadocean_api_key", "leadocean_base_url"),
+    "aleads": ("aleads_api_key",),
     "dataset": ("dataset_path",),
 }
 
@@ -93,6 +102,8 @@ class SiteConfig:
     discovery_provider: str = ""
     leadocean_api_key: str = ""
     leadocean_base_url: str = ""
+    # A-Leads people search (GROW-688). Read from ``A_LEADS_API_KEY``, sent as ``x-api-key``.
+    aleads_api_key: str = ""
     dataset_path: str = ""
 
     # The operator's own ISO-3166 alpha-2 jurisdiction — not to be confused with
@@ -124,6 +135,8 @@ class SiteConfig:
 
 def variable_for(field_name: str) -> str:
     """The environment variable one field is read from."""
+    if field_name in _ABSOLUTE:
+        return _ABSOLUTE[field_name]
     return ENV_PREFIX + _ALIASES.get(field_name, field_name.upper())
 
 
@@ -135,7 +148,7 @@ def missing(config: SiteConfig, field_names) -> list[str]:
 def discovery_sources(config: SiteConfig) -> tuple[str, ...]:
     """The sources this run searches, in a fixed order; ``bad_config`` on a name we do not ship.
 
-    ``dataset+leadocean+leadfinder`` (the default) searches every source that is configured;
+    ``dataset+leadocean+aleads`` (the default) searches every source that is configured;
     a single name searches that one and requires it. Duplicates collapse.
     """
     from openoutfind.core.errors import ErrorType, OpenOutFindError

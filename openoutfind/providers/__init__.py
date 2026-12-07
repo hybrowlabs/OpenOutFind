@@ -12,10 +12,13 @@ row keys, so a source's whole job is to hand back rows in that shape.
 * ``dataset`` — a CSV/JSONL file the operator supplies, filtered locally, free.
 * ``leadocean`` — Lead Ocean's people search. **A page costs records** (one per person
   returned); the count does not.
+* ``aleads`` (also ``a-leads``) — A-Leads' advanced people search (GROW-688), key in
+  ``A_LEADS_API_KEY``. Its count is free and rides every page; a page is 25 rows.
 * ``bettercontact`` (also ``leadfinder``) — upstream's Lead Finder, free, unchanged.
-* ``dataset+leadocean+leadfinder`` — the default. The dataset is read first, then Lead
-  Ocean, then Lead Finder, as one stream. A source that is not configured is skipped, so
-  the default searches whichever of the three the operator actually has.
+* ``dataset+leadocean+aleads`` — the default. The dataset is read first, then Lead Ocean,
+  then A-Leads, as one stream. A source that is not configured is skipped, so the default
+  searches whichever of the three the operator actually has. Lead Finder is no longer in
+  the default; name it (``leadfinder``) to use it.
 
 The count is the sum of the sources, reported at offset 0 only. A source that cannot say
 how many it holds (Lead Ocean withholds its total) makes the whole count unknown: reporting
@@ -33,7 +36,8 @@ from openoutfind.core.config import (
 
 logger = logging.getLogger(__name__)
 
-_LABELS = {"dataset": "the dataset", "leadocean": "Lead Ocean", "bettercontact": "Lead Finder"}
+_LABELS = {"dataset": "the dataset", "leadocean": "Lead Ocean", "aleads": "A-Leads",
+           "bettercontact": "Lead Finder"}
 
 
 def provider_name(config: SiteConfig | None = None) -> str:
@@ -75,6 +79,10 @@ def search(config: SiteConfig, filters: dict, limit: int, offset: int, first_pol
         from openoutfind.providers import leadocean
 
         return leadocean.search(config, filters, limit, offset)
+    if sources == ("aleads",):
+        from openoutfind.providers import aleads
+
+        return aleads.search(config, filters, limit, offset)
     return _search_stream(config, sources, filters, limit, offset, first_poll_s)
 
 
@@ -129,6 +137,10 @@ def _total(config, source, filters, first_poll_s):
         from openoutfind.providers import leadocean
 
         return leadocean.count(config, filters)
+    if source == "aleads":
+        from openoutfind.providers import aleads
+
+        return aleads.count(config, filters)
 
     key = (source, json.dumps(filters, sort_keys=True, default=str))
     with _totals_lock:
@@ -152,6 +164,10 @@ def _slice(config, source, filters, limit, offset, first_poll_s):
         from openoutfind.providers import leadocean
 
         return leadocean.search(config, filters, limit, offset).page.leads
+    if source == "aleads":
+        from openoutfind.providers import aleads
+
+        return aleads.search(config, filters, limit, offset).page.leads
     from openoutfind import discovery
 
     return discovery.search(config.bettercontact_api_key, filters, limit, offset,
