@@ -158,6 +158,26 @@ class TestPaging:
         assert len(fake.calls) == 2
         assert len(page.leads) == 30
 
+    def test_a_search_never_asks_for_page_20_which_the_vendor_refuses(self, config):
+        fake = FakeALeads(total=5_000_000)
+
+        page = fetch(config, fake, limit=200, offset=400)
+
+        assert [c["current_page"] for c in fake.calls] == list(range(16, 20))
+        assert len(page.leads) == 100
+
+    def test_an_offset_past_the_500_reachable_rows_is_an_empty_page_and_no_call(self, config):
+        fake = FakeALeads(total=5_000_000)
+
+        page = fetch(config, fake, limit=200, offset=600)
+
+        assert fake.calls == [] and page.leads == [] and page.leads_found is None
+
+    def test_the_count_is_what_can_be_paged_through(self, config):
+        page = fetch(config, FakeALeads(total=5_424_869), limit=25)
+
+        assert page.leads_found == 500
+
     def test_count_is_cached_for_the_process(self, config):
         fake = FakeALeads(total=40)
         with patch("requests.Session", side_effect=lambda: fake()):

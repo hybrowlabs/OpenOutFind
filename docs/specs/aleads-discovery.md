@@ -1,4 +1,4 @@
-## A-Leads discovery source (GROW-688)
+﻿## A-Leads discovery source (GROW-688)
 
 Status: implemented on branch `grow-688-aleads-discovery`, stacked on the OPS-636 provider seam (PR 1). Owner decision (Chinmay, via Rez, 8 Dec 2026): use A-Leads, replacing BetterContact for discovery. No credit budget was given: searches only, no email lookup.
 
@@ -15,6 +15,7 @@ Let `outfind find N` discover people from A-Leads' advanced search, with no chan
 | Body | `{"advanced_filters": {...}, "current_page": n, "search_type": "new"}` |
 | Page | 25 rows, fixed. No size or sort parameter |
 | Count | `metaData.total_count` on every page (docs: `meta_data`). Free, same call |
+| Reach | A search reaches 20 pages (500 rows): page index 20 is answered 403 "You have reached the maximum limit of 20 pages". The adapter never asks for it, reports the count as at most 500 and answers an offset past 500 with an empty page |
 | Limits | 200/min, 600/hour, 6,000/day. 429 is retried three times with a short back-off, then typed; `Retry-After` is not honoured (the hourly cap answers 941 s and would hang a worker). At eight calls per 200-row search the hourly cap is about 75 searches. Seen live 8 Dec 2026 IST: a title count that is an upper bound with no row holding every word looped one search to the cap, so such a page now reads as "nobody matches" |
 | Cost | Not documented. No balance endpoint and no credit header. Cannot be proven from the client |
 

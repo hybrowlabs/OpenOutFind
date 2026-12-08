@@ -53,6 +53,10 @@ logger = logging.getLogger(__name__)
 SEARCH_URL = "https://api.a-leads.co/gateway/v1/search/advanced-search"
 HTTP_TIMEOUT_S = 60
 PAGE_ROWS = 25  # fixed by the API; there is no size parameter
+# A search reaches 20 pages and no more: page 20 is answered 403 "You have reached the maximum
+# limit of 20 pages" (seen live, 8 Dec 2026 IST), which equals ``viewable_leads_count: 500``.
+MAX_PAGES = 20
+REACHABLE_ROWS = MAX_PAGES * PAGE_ROWS
 SEARCH_TYPE = "new"
 
 _BAD_CONFIG_STATUSES = {400, 404, 405, 410, 422}
@@ -96,7 +100,9 @@ def search(config: SiteConfig, filters: dict, limit: int, offset: int):
     if body is None:
         return Fetched(Page([], 0 if offset == 0 else None), time.monotonic() - started)
 
-    first, last = offset // PAGE_ROWS, (offset + limit - 1) // PAGE_ROWS
+    first, last = offset // PAGE_ROWS, min((offset + limit - 1) // PAGE_ROWS, MAX_PAGES - 1)
+    if first >= MAX_PAGES:
+        return Fetched(Page([], None), time.monotonic() - started)  # past the 500 reachable rows
     total = None
     records: list[dict] = []
     for page in range(first, last + 1):
@@ -118,6 +124,8 @@ def search(config: SiteConfig, filters: dict, limit: int, offset: int):
         # matches" so the walk marks it dead and moves on (seen live, 8 Dec 2026 IST:
         # ``founder quality`` counted 23,309 and matched none of the first 200 rows).
         total = 0
+    if total is not None:
+        total = min(total, REACHABLE_ROWS)  # the count the walk can actually page through
     return Fetched(Page(rows, total if offset == 0 else None), time.monotonic() - started)
 
 
@@ -260,6 +268,15 @@ def _text(value) -> str:
 
 # ── transport ────────────────────────────────────────────────────────────────
 
+def _said(response) -> str:
+    """What a refusal's body says, short and on one line; the key is never in a response."""
+    try:
+        text = " ".join(str(response.text).split())
+    except Exception:  # a body we cannot read is no reason to lose the refusal itself
+        return "(no readable body)"
+    return text[:200] or "(empty body)"
+
+
 def _post(config: SiteConfig, advanced_filters: dict, page: int) -> dict:
     sent = {"advanced_filters": advanced_filters, "current_page": page,
             "search_type": SEARCH_TYPE}
@@ -276,8 +293,9 @@ def _post(config: SiteConfig, advanced_filters: dict, page: int) -> dict:
             raise ALeadsUnavailable(f"A-Leads unreachable: {type(exc).__name__}") from exc
 
     if response.status_code in (401, 403):
-        raise ALeadsUnavailable(f"A-Leads rejected the API key ({response.status_code})",
-                                ErrorType.PROVIDER_AUTH)
+        raise ALeadsUnavailable(
+            f"A-Leads rejected the API key ({response.status_code}): {_said(response)}",
+            ErrorType.PROVIDER_AUTH)
     if response.status_code == 402:
         raise ALeadsUnavailable("A-Leads credits are exhausted (402)",
                                 ErrorType.PROVIDER_OUT_OF_CREDITS)
