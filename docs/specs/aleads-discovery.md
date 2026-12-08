@@ -1,4 +1,4 @@
-﻿## A-Leads discovery source (GROW-688)
+## A-Leads discovery source (GROW-688)
 
 Status: implemented on branch `grow-688-aleads-discovery`, stacked on the OPS-636 provider seam (PR 1). Owner decision (Chinmay, via Rez, 8 Dec 2026): use A-Leads, replacing BetterContact for discovery. No credit budget was given: searches only, no email lookup.
 
