@@ -173,9 +173,13 @@ class TestSelectionAndConfig:
 
         monkeypatch.delenv("OPENOUTFIND_DISCOVERY_PROVIDER", raising=False)
 
-        assert providers.provider_name(SiteConfig()) == "dataset+leadocean+bettercontact"
+        # GROW-688: A-Leads replaced Lead Finder in the default; a BetterContact key alone no
+        # longer turns discovery on (name ``leadfinder`` to use it).
+        assert providers.provider_name(SiteConfig()) == "dataset+leadocean+aleads"
+        assert active_sources(SiteConfig(dataset_path="d.csv", aleads_api_key="al")) == (
+            "dataset", "aleads")
         assert active_sources(SiteConfig(dataset_path="d.csv", bettercontact_api_key="bc")) == (
-            "dataset", "bettercontact")
+            "dataset",)
 
     def test_lead_finder_is_another_name_for_bettercontact_and_order_is_fixed(self, configure):
         config = configure(discovery_provider="leadfinder+dataset")
