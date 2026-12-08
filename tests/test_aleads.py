@@ -221,6 +221,15 @@ class TestTitleWordsAreEveryWord:
             "Head of Operations", "Operations Head"]
 
 
+    def test_a_page_where_no_row_holds_every_word_reads_as_no_one_not_as_an_artifact(self, config):
+        fake = FakeALeads(total=100, titles={i: "Head of Sales" for i in range(100)})
+
+        page = fetch(config, fake, {"lead_job_title": {"include": ["founder", "quality"]}},
+                     limit=25)
+
+        assert page.leads == [] and page.leads_found == 0
+
+
 class TestTheRowIsMapped:
     def test_a_person_becomes_a_lead_finder_row(self, config):
         row = fetch(config, FakeALeads(total=1), limit=25).leads[0]

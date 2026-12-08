@@ -57,8 +57,11 @@ SEARCH_TYPE = "new"
 
 _BAD_CONFIG_STATUSES = {400, 404, 405, 410, 422}
 
+# ``Retry-After`` is deliberately not honoured: when the hourly cap (600) is spent A-Leads
+# answers ``Retry-After: 941`` and urllib3 would sleep that long inside a worker thread with
+# no output (seen live, 8 Dec 2026 IST). A short back-off, then a typed ``provider_rate_limited``.
 _RETRY = Retry(total=3, backoff_factor=2, status_forcelist=(429,), allowed_methods=None,
-               respect_retry_after_header=True, raise_on_status=False)
+               respect_retry_after_header=False, raise_on_status=False)
 
 # Lead Finder's seniority vocabulary as A-Leads' ``member_management_level`` values. There is
 # no A-Leads band for ``mid-level``, so a search that names it cannot be answered.
@@ -108,6 +111,13 @@ def search(config: SiteConfig, filters: dict, limit: int, offset: int):
     skip = offset - first * PAGE_ROWS
     wanted = records[skip:skip + limit]
     rows = _every_title_word([row for row in map(_row, wanted) if row], filters)
+    if offset == 0 and wanted and not rows:
+        # A-Leads ORs the title words, so its count is an upper bound; when none of the rows
+        # it sent holds every word, a positive count with an empty page would read as a
+        # transport artifact and the walk would fire the same search forever. Say "nobody
+        # matches" so the walk marks it dead and moves on (seen live, 8 Dec 2026 IST:
+        # ``founder quality`` counted 23,309 and matched none of the first 200 rows).
+        total = 0
     return Fetched(Page(rows, total if offset == 0 else None), time.monotonic() - started)
 
 

@@ -15,7 +15,7 @@ Let `outfind find N` discover people from A-Leads' advanced search, with no chan
 | Body | `{"advanced_filters": {...}, "current_page": n, "search_type": "new"}` |
 | Page | 25 rows, fixed. No size or sort parameter |
 | Count | `metaData.total_count` on every page (docs: `meta_data`). Free, same call |
-| Limits | 200/min, 600/hour, 6,000/day. 429 is retried with back-off, then typed |
+| Limits | 200/min, 600/hour, 6,000/day. 429 is retried three times with a short back-off, then typed; `Retry-After` is not honoured (the hourly cap answers 941 s and would hang a worker). At eight calls per 200-row search the hourly cap is about 75 searches. Seen live 8 Dec 2026 IST: a title count that is an upper bound with no row holding every word looped one search to the cap, so such a page now reads as "nobody matches" |
 | Cost | Not documented. No balance endpoint and no credit header. Cannot be proven from the client |
 
 Measured: a nonsense value in `job_title`, `categories_and_keywords` and `member_location_raw_address` returns 0 (the filters steer). Several `job_title` entries OR.
